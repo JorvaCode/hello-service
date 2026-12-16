@@ -7,7 +7,7 @@ metadata:
   labels:
     app: hello-service
     component: backend
-    version: 0.1.0
+    version: 0.1.1
     managed-by: jorvacode
 
 spec:
@@ -22,13 +22,13 @@ spec:
       labels:
         app: hello-service
         component: backend
-        version: 0.1.0
+        version: 0.1.1
 
     spec:
 
       containers:
         - name: hello-service
-          image: quay.io/odysseia/hello-service@sha256:0d8deffb7c8427c9f72be9496c6ad851e68b00fd147094d0df297db9e5c6ce17
+          image: quay.io/odysseia/hello-service@sha256:e4c85a843a50945ac159ce036dd026d87cc9a832c7432df975609f092e9d93e6
           imagePullPolicy: IfNotPresent
           ports:
             - containerPort: 8080

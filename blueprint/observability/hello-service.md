@@ -9,7 +9,7 @@
 | Traffic profile | Manual smoke tests only; no production users, no scheduled traffic |
 | Operating model | Single maintainer; no on-call rotation, no paging service, no dashboards |
 | Normal state | Container `Up`; `GET /api/hello` -> `200` `Hello, World!`; `GET /api/status` -> `200` `{"status":"UP"}`; `/actuator/health/liveness` and `/actuator/health/readiness` -> `200`; `/actuator/prometheus` -> `200`; one `access method=...` line per request; startup log lines present |
-| Scope boundary | Local PoC; remote publications of `0.1.0` were completed on 2026-11-01 by CD runs 41332436297 and 41334455398 (current digest `quay.io/odysseia/hello-service@sha256:0d8deffb7c8427c9f72be9496c6ad851e68b00fd147094d0df297db9e5c6ce17`); the observability signals are local and there is no monitoring backend or paging path |
+| Scope boundary | Local PoC; remote publications of `0.1.0` were completed on 2026-11-01 by CD runs 41332436297 and 41334455398 (digest `sha256:0d8deffb7c8427c9f72be9496c6ad851e68b00fd147094d0df297db9e5c6ce17`). Release `0.1.1` (2026-12-16) packages these observability signals, published `quay.io/odysseia/hello-service@sha256:e4c85a843a50945ac159ce036dd026d87cc9a832c7432df975609f092e9d93e6` and deployed it to `staging`; the observability signals are local and there is no monitoring backend or paging path |
 
 The phase 13 signals are evaluated against this context. The PoC has no production operating
 context. The service now emits liveness/readiness probes, Prometheus metrics and a correlated
@@ -18,6 +18,10 @@ the failure modes below. There is still no deployed Prometheus, Alertmanager, bl
 dashboard or paging path: the rules are reviewable configuration, not a live alerting
 capability. The remote publications of `0.1.0` are recorded in
 `blueprint/changes/p11-remote-publication.md`; they did not add observability infrastructure.
+Release `0.1.1` (2026-12-16) is the first published release that carries the phase 13 signals;
+CD run `49864042858` published and deployed it to `staging` and passed the `/api/hello` smoke
+test. The local observability scope and its limitations are unchanged; see
+`blueprint/delivery/release-0.1.1.md`.
 
 ## Instrumentation
 

@@ -51,3 +51,9 @@ original phase 13 record is `blueprint/changes/p13-observability.md`. The curren
 `blueprint/reviews/observability-improvements.md`; the original self-review is
 `blueprint/reviews/observability-closure.md`. Neither claims an independent approval. The gate
 is tracked in `blueprint/gates.md` (P-13).
+
+The signals are packaged in release `0.1.1` (2026-12-16): CD run `49864042858` published
+`quay.io/odysseia/hello-service:0.1.1@sha256:e4c85a843a50945ac159ce036dd026d87cc9a832c7432df975609f092e9d93e6`
+and deployed it by digest to `staging`; see `blueprint/delivery/release-0.1.1.md` and
+`blueprint/deployment/remote-staging-0.1.1.md`. The local scope and the absence of a deployed
+Prometheus/Alertmanager/paging path are unchanged.

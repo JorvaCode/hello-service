@@ -1,23 +1,28 @@
 # hello-service
 
 PoC mínimo de servicio HTTP usado para recorrer las fases del Software Engineering
-Blueprint. No es un servicio de producción; la versión `0.1.0` tiene un registro de
-release local, dos publicaciones remotas en Quay registradas el 2026-11-01 y, el
-2026-11-06, un despliegue en el entorno `staging` de GitHub y un rollback remoto por
-digest.
+Blueprint. No es un servicio de producción. La versión actual `0.1.1` se publicó en Quay
+y se desplegó por digest en el entorno `staging` de GitHub el 2026-12-16; conserva los
+registros históricos de `0.1.0` (release local, dos publicaciones remotas del 2026-11-01,
+despliegue en `staging` y rollback remoto por digest del 2026-11-06).
 
 ## Alcance de cierre
 
 El cierre aprobado cubre la PoC de `hello-service` con configuración de CI, despliegue
 local, publicaciones remotas y despliegue/rollback remoto en `staging` mediante `cd.yml`.
 
-- Las publicaciones remotas en Quay se realizaron el 2026-11-01 con `cd.yml` (runs
-  41332436297 y 41334455398); el digest actual es
+- Las publicaciones remotas de `0.1.0` en Quay se realizaron el 2026-11-01 con `cd.yml`
+  (runs 41332436297 y 41334455398); el digest de `0.1.0` es
   `sha256:0d8deffb7c8427c9f72be9496c6ad851e68b00fd147094d0df297db9e5c6ce17`.
-- El 2026-11-06 se desplegó ese digest en el entorno `staging` (run 42241159036) y se
-  ejecutó un rollback remoto por digest a `0.0.1-SNAPSHOT` (run 42241543717); `staging`
-  queda en ese digest. El intento con el digest `4d06e51` falló con `manifest unknown`
-  (run 42241318818) y queda registrado como F-01.
+- El 2026-12-16 se publicó la release `0.1.1` con `cd.yml` (run 49864042858) y se desplegó
+  por digest en `staging` con smoke test correcto; el digest actual es
+  `sha256:e4c85a843a50945ac159ce036dd026d87cc9a832c7432df975609f092e9d93e6`. Registros:
+  `blueprint/delivery/release-0.1.1.md` y `blueprint/deployment/remote-staging-0.1.1.md`.
+- El 2026-11-06 se desplegó el digest de `0.1.0` en el entorno `staging` (run 42241159036)
+  y se ejecutó un rollback remoto por digest a `0.0.1-SNAPSHOT` (run 42241543717); aquel
+  despliegue dejó `staging` en ese digest hasta el despliegue de `0.1.1` del 2026-12-16.
+  El intento con el digest `4d06e51` falló con `manifest unknown` (run 42241318818) y queda
+  registrado como F-01.
 - El workflow `cd.yml` se ejecutó al fusionar los PR #5 y #6; ahora solo admite
   `workflow_dispatch` para evitar publicaciones automáticas. Desde el PR #13 acepta
   `target_environment` y `image_digest` para promover o revertir sin reconstruir.
@@ -112,7 +117,7 @@ Kubernetes (`ops/k8s/`):
 | Archivo | Contenido |
 | --- | --- |
 | `namespace.yml` | Namespace `hello-service`. |
-| `deployment.yml` | Deployment de 3 réplicas con la imagen fijada por digest (`quay.io/odysseia/hello-service@sha256:0d8deffb...`), puerto 8080, requests `100m`/`128Mi`, límites `500m`/`512Mi` y probes HTTP `GET /api/hello` (liveness cada 10 s, readiness cada 5 s). |
+| `deployment.yml` | Deployment de 3 réplicas con `version: 0.1.1` y la imagen fijada por digest (`quay.io/odysseia/hello-service@sha256:e4c85a84...`), puerto 8080, requests `100m`/`128Mi`, límites `500m`/`512Mi` y probes HTTP `GET /api/hello` (liveness cada 10 s, readiness cada 5 s). |
 | `service.yml` | Service `ClusterIP` en el puerto 8080. |
 | `ingress.yml` | Ingress nginx para `hello-service.local` con TLS (`hello-service-tls`) y prefijo `/` hacia el service. |
 | `ingress-lb.yml` | Service `LoadBalancer` del controlador `ingress-nginx` (namespace `ingress-nginx`, puertos 80 y 443). |
@@ -196,6 +201,8 @@ Resultado actual en `blueprint/testing/observability-improvements.md`:
 - Commit `37533139e1c950d49050eb584c2d9e0e3de4e932`, fecha 2026-11-06.
 - Añade 11 pruebas de Actuator, probes, exposición, access log, contador de correlación y
   reglas de alerta; run 42239560605 en `fc69901`, `success`.
+- La release `0.1.1` no cambia `src/`; CI run `49863364225` sobre `9eed185` pasó
+  `BUILD SUCCESSFUL` con la misma suite y generó los artefactos de packaging y escaneos.
 
 ## Endpoints implementados
 
@@ -219,16 +226,39 @@ esa aprobación sigue pendiente y no debe presentarse como obtenida.
 
 | Área | Evidencia de configuración | Evidencia de ejecución real | Estado |
 |---|---|---|---|
-| CI | `.github/workflows/ci.yml` define un único job de build/test, escaneo de secretos, escaneo de vulnerabilidades de dependencias sobre `gradle.lockfile`, construcción de la imagen y registro de su identidad; no contiene ruta de publicación | Run 13 sobre `2e54476` y run 41610069726 sobre `8ea03d9`, ambos `success`; run 42239560605 sobre `fc69901`, `success` con `micrometer.version=1.15.12` | Configuración validada por ejecución real; escaneo de dependencias `VERIFICADO` |
-| Packaging | Versión `0.1.0`, JAR ejecutable, imagen OCI con labels de procedencia, identidad, escaneo gitleaks y escaneo Trivy de dependencias con lockfile | Run 13: `artifact-metadata`, `hello-service-0.1.0` y `gitleaks-report`; run 41610069726 añade `trivy-report` | P-10 `CLOSED`; escaneo de dependencias `VERIFICADO` |
-| Pruebas locales | Gradle Wrapper y suite automatizada | 17 tests históricos sobre `f2b03e5`, `72c2ad5` y `870500c`; 28 tests sobre `3753313` el 2026-11-06 | Suite actual verde; run 42239560605 sobre `fc69901`, `success` |
+| CI | `.github/workflows/ci.yml` define un único job de build/test, escaneo de secretos, escaneo de vulnerabilidades de dependencias sobre `gradle.lockfile`, construcción de la imagen y registro de su identidad; no contiene ruta de publicación | Run `49863364225` sobre `9eed185` (release `0.1.1`), `success`; runs históricos 13 sobre `2e54476`, 41610069726 sobre `8ea03d9` y 42239560605 sobre `fc69901`, todos `success` | Configuración validada por ejecución real; escaneo de dependencias `VERIFICADO` |
+| Packaging | Versión `0.1.1`, JAR ejecutable, imagen OCI con labels de procedencia, identidad, escaneo gitleaks y escaneo Trivy de dependencias con lockfile | Run `49863364225` sobre `9eed185`: `artifact-metadata` (`version=0.1.1`, `jar_sha256=0ac890...`, `image_id=9db593...`), `hello-service-0.1.1`, `gitleaks-report` y `trivy-report`; runs históricos 13 y 41610069726 para `0.1.0`/observabilidad | P-10 `CLOSED`; escaneo de dependencias `VERIFICADO` |
+| Pruebas locales | Gradle Wrapper y suite automatizada | 17 tests históricos sobre `f2b03e5`, `72c2ad5` y `870500c`; 28 tests sobre `3753313` el 2026-11-06; CI run `49863364225` sobre `9eed185` con `src/` sin cambios | Suite actual verde; run `49863364225` `success` |
 | Despliegue local | `Dockerfile` OCI, usuario no-root, puerto `8080` y entrypoint del JAR | Procedimiento reproducible verificado el 2026-10-30: build local, imagen `0.1.0`, contenedor como `appuser`, probes en `127.0.0.1:18080` y rollback a `0.0.1-SNAPSHOT` | Procedimiento verificado; registro en `blueprint/deployment/local-0.1.0.md` |
-| Release local, staging y rollback / P-11 y P-12 | Versión `0.1.0`, imagen local, rollback a `0.0.1-SNAPSHOT`; `cd.yml` con `target_environment` e `image_digest` | Promoción local registrada el 2026-10-30; rollback local ejercitado; despliegue en `staging` (run 42241159036) y rollback remoto por digest (run 42241543717) el 2026-11-06; intento fallido con `4d06e51` (run 42241318818) | P-11/P-12 `CLOSED` con autoevaluación; `staging` queda en `0.0.1-SNAPSHOT`; sin aprobación independiente |
-| Observabilidad / P-13 | Logs estructurados con `requestId`, `/api/status` liveness, Actuator liveness/readiness, métricas Prometheus, access log correlacionado y ocho reglas de alerta Prometheus; sin Prometheus/Alertmanager desplegados, dashboard ni evaluación | Registro en `blueprint/observability/hello-service.md`; 28 tests en `blueprint/testing/observability-improvements.md`; reglas en `ops/prometheus/hello-service-alerts.yml`; correlación y runbook verificados el 2026-10-30 | P-13 `CLOSED` con señales automatizadas y alertas definidas; evaluación y paging manuales; sin aprobación independiente |
+| Release local, staging y rollback / P-11 y P-12 | Versión `0.1.1`, imagen fijada por digest en `ops/k8s/deployment.yml`; `cd.yml` con `target_environment` e `image_digest` | Promoción local de `0.1.0` registrada el 2026-10-30; rollback local ejercitado; despliegue de `0.1.0` en `staging` y rollback remoto por digest el 2026-11-06; release `0.1.1` publicada y desplegada en `staging` el 2026-12-16 (run `49864042858`, smoke `200`); intento fallido con `4d06e51` (run `42241318818`) | P-11/P-12 `CLOSED` con autoevaluación; `staging` queda en `0.1.1`; rollback desde `0.1.1` no ejercitado; sin aprobación independiente |
+| Observabilidad / P-13 | Logs estructurados con `requestId`, `/api/status` liveness, Actuator liveness/readiness, métricas Prometheus, access log correlacionado y ocho reglas de alerta Prometheus; sin Prometheus/Alertmanager desplegados, dashboard ni evaluación | Registro en `blueprint/observability/hello-service.md`; 28 tests en `blueprint/testing/observability-improvements.md`; reglas en `ops/prometheus/hello-service-alerts.yml`; señales empaquetadas por primera vez en `0.1.1` | P-13 `CLOSED` con señales automatizadas y alertas definidas; evaluación y paging manuales; sin aprobación independiente |
 | Mejora continua / P-14 | Registro de mejoras con propietario, artefacto y fuente de feedback; `IMP-001`, `IMP-003`, `IMP-004` e `IMP-005` implementados post-cierre; `IMP-004` a nivel de definición | Registro y cierre en `blueprint/improvements/continuous-improvements.md`; revisiones `continuous-improvement-closure.md` y `observability-improvements.md` | P-14 `CLOSED` para el registro; todos los bucles cerrados, `IMP-004` sin stack desplegado; sin aprobación independiente |
-| CD / Quay | `.github/workflows/cd.yml` contiene pasos de OIDC, login y push a Quay; el único disparador es `workflow_dispatch`; acepta `target_environment` e `image_digest` | Runs 41332436297 sobre `c7d3a86` y 41334455398 sobre `21772cc`: `success`; imagen `quay.io/odysseia/hello-service:0.1.0`, digest actual `sha256:0d8deffb7c8427c9f72be9496c6ad851e68b00fd147094d0df297db9e5c6ce17`, deploy por digest y smoke test `GET /api/hello` -> `200`; runs 42241159036 y 42241543717: `success` (staging y rollback) | Publicación remota completada; publicación automática deshabilitada; promoción a `staging` y rollback remoto ejecutados; el despliegue corre en el runner de Actions |
+| CD / Quay | `.github/workflows/cd.yml` contiene pasos de OIDC, login y push a Quay; el único disparador es `workflow_dispatch`; acepta `target_environment` e `image_digest` | Run `49864042858` sobre `9eed185`: `success`; imagen `quay.io/odysseia/hello-service:0.1.1`, digest actual `sha256:e4c85a843a50945ac159ce036dd026d87cc9a832c7432df975609f092e9d93e6`, deploy por digest y smoke test `GET /api/hello` -> `200`; runs históricos 41332436297 y 41334455398 (`0.1.0`), 42241159036 y 42241543717 (staging y rollback) | Publicación remota de `0.1.1` completada; publicación automática deshabilitada; promoción a `staging` ejecutada; el despliegue corre en el runner de Actions |
 
 ## Publicación remota
+
+### Release 0.1.1 (2026-12-16)
+
+La release `0.1.1` se publicó el 2026-12-16 desde `main` en `9eed185` con `cd.yml` (OIDC
+keyless) y se desplegó por digest en `staging`:
+
+- Imagen: `quay.io/odysseia/hello-service:0.1.1`.
+- Digest actual: `sha256:e4c85a843a50945ac159ce036dd026d87cc9a832c7432df975609f092e9d93e6`.
+- CI run `49863364225` (`success`); CD run `49864042858` (`success`), smoke
+  `GET /api/hello` -> `200`, `text/plain;charset=UTF-8`, `Hello, World!`.
+- Los intentos previos de CD fallaron en la autenticación OIDC con Quay porque la
+  federación del robot exigía un audience que el token de GitHub no incluía
+  (`aud=https://github.com/JorvaCode`); tras añadir ese audience a las entradas `staging`
+  y `production` del robot, el run `49864042858` pasó. El diagnóstico temporal de los
+  PR #17/#18 se revirtió antes de la release.
+- La release empaqueta los cambios de observabilidad ya implementados y actualiza
+  `ops/k8s/deployment.yml` a `version: 0.1.1` con el digest; el manifiesto es
+  configuración versionada y no se aplicó a un clúster.
+- Registros: `blueprint/delivery/release-0.1.1.md`,
+  `blueprint/deployment/remote-staging-0.1.1.md`, `blueprint/changes/release-0.1.1.md` y
+  `blueprint/reviews/release-0.1.1.md`.
+
+### Publicaciones de 0.1.0 (2026-11-01)
 
 La publicación remota de `0.1.0` se realizó dos veces el 2026-11-01. La primera al
 fusionar el PR #5, que disparó `cd.yml` sobre `c7d3a86`; la segunda al fusionar el PR #6
@@ -236,7 +266,7 @@ sobre `21772cc`, después de que el intento de deshabilitar el workflow no impid
 ejecución. El workflow usó autenticación OIDC y publicó en el namespace `odysseia`:
 
 - Imagen: `quay.io/odysseia/hello-service:0.1.0`.
-- Digest actual: `sha256:0d8deffb7c8427c9f72be9496c6ad851e68b00fd147094d0df297db9e5c6ce17`.
+- Digest de `0.1.0` (superado por `0.1.1`): `sha256:0d8deffb7c8427c9f72be9496c6ad851e68b00fd147094d0df297db9e5c6ce17`.
 - Primer digest, superado: `sha256:4d06e515314b5efeb20d03133a88cfe9ad0ee8d7fd6a287a1dd84b886e6de31b`.
 - Deploy por digest y smoke test `GET /api/hello` -> `200`, `text/plain;charset=UTF-8`,
   `Hello, World!`.
@@ -246,16 +276,38 @@ ejecución. El workflow usó autenticación OIDC y publicó en el namespace `ody
 - `cd.yml` ahora solo admite `workflow_dispatch`; un push a `main` no publica.
 - Se añaden controles de publicación: entornos `staging` y `production` protegidos por rama `main`, guardia de inmutabilidad por tag en Quay (se rechaza reutilizar un tag existente salvo `allow_republish=true`) y un ruleset de GitHub que protege `refs/tags/*`.
 
-El tag `0.1.0` queda protegido contra movimientos/borrados por ruleset; si ya existe en Quay, `cd.yml` lo rechaza por defecto. El digest es la identidad inmutable del artefacto.
+El tag `0.1.0` queda protegido contra movimientos/borrados por ruleset; si ya existe en Quay, `cd.yml` lo rechaza por defecto. El digest es la identidad inmutable del artefacto. La release `0.1.1` no tiene tag Git; su identidad es el commit `9eed185` y el digest `e4c85a84...` en Quay.
 
 ## Despliegue en staging y rollback remoto
 
-El 2026-11-06, desde `main` en `6d5fa89`, `cd.yml` desplegó el digest actual de `0.1.0`
+### Release 0.1.1 (2026-12-16)
+
+El 2026-12-16, desde `main` en `9eed185`, `cd.yml` publicó `0.1.1` y desplegó por digest
+la imagen resultante en el entorno `staging` (run 49864042858, `success`; smoke
+`GET /api/hello` -> `200`, `text/plain;charset=UTF-8`, `Hello, World!`). El digest
+desplegado es
+`sha256:e4c85a843a50945ac159ce036dd026d87cc9a832c7432df975609f092e9d93e6`. El despliegue
+reemplazó el estado anterior de `staging`, que era el digest de `0.0.1-SNAPSHOT` tras el
+rollback del 2026-11-06.
+
+No se ha ejercitado un rollback desde `0.1.1`. El plan es desplegar por digest la release
+anterior `0.1.0`
+(`sha256:0d8deffb7c8427c9f72be9496c6ad851e68b00fd147094d0df297db9e5c6ce17`) mediante
+`image_digest`, verificando antes que el digest sea extraíble (F-01). El mecanismo de
+despliegue/rollback por digest se ejercitó el 2026-11-06. `ops/k8s/deployment.yml` fija
+`version: 0.1.1` y ese digest; es configuración versionada, no un despliegue en clúster.
+Registros: `blueprint/deployment/remote-staging-0.1.1.md`,
+`blueprint/changes/release-0.1.1.md` y `blueprint/reviews/release-0.1.1.md`.
+
+### Release 0.1.0 (2026-11-06)
+
+El 2026-11-06, desde `main` en `6d5fa89`, `cd.yml` desplegó el digest de `0.1.0`
 en el entorno `staging` sin reconstruir ni publicar (run 42241159036, `success`; smoke
 `GET /api/hello` -> `200`, `text/plain;charset=UTF-8`, `Hello, World!`). Después se
 ejercitó un rollback remoto por digest al artefacto `0.0.1-SNAPSHOT`
 (`sha256:81ca2f236241fe443f4d1633b254dcc2b90e32fd3bc07b35e5969be3e7e9b833`) con el run
-42241543717, también `success` y con el mismo smoke test. `staging` queda en ese digest.
+42241543717, también `success` y con el mismo smoke test. Aquel despliegue dejó `staging`
+en ese digest hasta el despliegue de `0.1.1`.
 
 El primer intento de rollback usó el digest `4d06e51` del `0.1.0` superado; Quay lo listaba
 en la API de tags pero la extracción falló con `manifest unknown` (run 42241318818). El
@@ -300,8 +352,8 @@ feedback que lo originó.
 - `IMP-001` (métricas), `IMP-003` (readiness) e `IMP-005` (access log) se implementaron el
   2026-11-03 bajo `REQ-OBS-001`; `IMP-004` (reglas de alerta) se implementó a nivel de
   definición bajo `REQ-OBS-002`, sin desplegar el stack de evaluación ni paging.
-- Se añade el requisito `REQ-OBS-001`, pero no una versión nueva; `0.1.0` sigue siendo la
-  versión entregada, ahora también publicada en Quay.
+- En aquel momento se añadió el requisito `REQ-OBS-001` sin crear una versión nueva; la
+  release `0.1.1` del 2026-12-16 empaqueta después esos cambios y se publica en Quay.
 - El cierre de la fase 14 está en el registro y en
   `blueprint/reviews/continuous-improvement-closure.md`; la implementación post-cierre se
   revisa en `blueprint/reviews/observability-improvements.md`; ambas son autoevaluaciones del
@@ -314,20 +366,26 @@ feedback que lo originó.
 - `REQ-STATUS-001` no tiene revisión independiente realizada; la revisión de entrega es
   una autoevaluación, no una aprobación independiente.
 - El Blueprint permanece `NO VERIFICADO` en cuanto a validación formal.
-- No se crea `CHANGELOG.md`; el registro de release es
+- No se crea `CHANGELOG.md`; el registro de la release actual es
+  `blueprint/delivery/release-0.1.1.md` y el de `0.1.0` se conserva en
   `blueprint/delivery/release-0.1.0.md`.
 - P-02, P-06, P-07, P-10, P-11, P-12, P-13 y P-14 están cerrados; P-02, P-07, P-11, P-12,
   P-13 y P-14 registran autoevaluación del mantenedor y no una aprobación independiente
   (definidos en `blueprint/gates.md`).
 - `cd.yml` se ejecutó al fusionar los PR #5 y #6 y publicó `0.1.0` dos veces; el trigger
   automático se eliminó y ahora solo admite `workflow_dispatch`.
-- La publicación remota tiene evidencia de ejecución y digest registrado. La promoción
-  local de `0.1.0` sigue registrada y su rollback fue ejercitado.
+- La publicación remota de `0.1.1` tiene evidencia de ejecución y digest registrado; la
+  promoción local de `0.1.0` sigue registrada y su rollback fue ejercitado. No se ha
+  ejercitado un rollback desde `0.1.1` a `0.1.0`; el plan exige verificar antes la
+  extraibilidad del digest anterior (F-01).
 - El 2026-11-06 se ejecutó una promoción remota al entorno `staging` de GitHub y un rollback
-  remoto por digest; el contenedor corre en el runner de Actions, no en un host staging
-  externo. El tag Git `refs/tags/*` está protegido por ruleset y la publicación rechaza
-  reutilizar un tag existente en Quay por defecto; el tag remoto `0.1.0` ya existente no se
-  reescribe sin `allow_republish=true` (decisión explícita del operador).
+  remoto por digest; el 2026-12-16 se desplegó allí la release `0.1.1` (run 49864042858).
+  El contenedor corre en el runner de Actions, no en un host staging externo. El tag Git
+  `refs/tags/*` está protegido por ruleset; no se creó tag Git `0.1.1`. La publicación
+  rechaza reutilizar un tag existente en Quay por defecto; el tag remoto `0.1.0` ya existente
+  no se reescribe sin `allow_republish=true` (decisión explícita del operador). El manifiesto
+  `ops/k8s/deployment.yml` fija el digest de `0.1.1` como configuración versionada, sin
+  despliegue en clúster.
 - No hay despliegue en un host de producción; `staging` es un entorno de GitHub sobre el
   runner. Hay probes de Actuator y `readiness` separada de `/api/status`; `readiness` está
   `UP` porque no hay dependencias externas.
@@ -349,6 +407,10 @@ feedback que lo originó.
 - [Revisión de `/api/status`](blueprint/reviews/api-status-endpoint.md)
 - [Evidencia de pruebas de `/api/status`](blueprint/testing/api-status-endpoint.md)
 - [Packaging](blueprint/packaging/hello-service.md)
+- [Release 0.1.1](blueprint/delivery/release-0.1.1.md)
+- [Despliegue y rollback en staging 0.1.1](blueprint/deployment/remote-staging-0.1.1.md)
+- [Cambio de release 0.1.1](blueprint/changes/release-0.1.1.md)
+- [Revisión de release 0.1.1](blueprint/reviews/release-0.1.1.md)
 - [Release 0.1.0](blueprint/delivery/release-0.1.0.md)
 - [Despliegue local 0.1.0](blueprint/deployment/local-0.1.0.md)
 - [Cambio de publicación remota](blueprint/changes/p11-remote-publication.md)
