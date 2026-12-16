@@ -1,0 +1,50 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+
+  "permission": {
+    "*": "ask",
+
+    // Leer código
+    "read": {
+      "*": "allow",
+      "*.env": "ask",
+      "*.env.*": "ask",
+      "*.env.example": "allow"
+    },
+    "glob": "allow",
+    "grep": "allow",
+    "list": "allow",
+
+    // Modificar archivos
+    "edit": "ask",
+
+    // Ejecutar comandos
+    "bash": {
+      "*": "ask",
+
+      // Git de solo lectura
+      "git status": "allow",
+      "git status *": "allow",
+      "git diff": "allow",
+      "git diff *": "allow",
+      "git log": "allow",
+      "git log *": "allow",
+
+      // Git que modifica el repositorio
+      "git add *": "ask",
+      "git commit *": "ask",
+
+      // Nunca permitir push automáticamente
+      "git push *": "deny",
+
+      // Gradle
+      ".\\gradlew test": "ask",
+      ".\\gradlew test *": "ask",
+      ".\\gradlew build": "ask",
+      ".\\gradlew build *": "ask"
+    },
+
+    // Evitar trabajar fuera del proyecto sin preguntar
+    "external_directory": "ask"
+  }
+}

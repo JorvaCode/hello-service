@@ -1,0 +1,53 @@
+apiVersion: apps/v1
+kind: Deployment
+
+metadata:
+  name: hello-service
+  namespace: hello-service
+  labels:
+    app: hello-service
+    component: backend
+    version: 0.1.0
+    managed-by: jorvacode
+
+spec:
+  replicas: 3
+
+  selector:
+    matchLabels:
+      app: hello-service
+
+  template:
+    metadata:
+      labels:
+        app: hello-service
+        component: backend
+        version: 0.1.0
+
+    spec:
+
+      containers:
+        - name: hello-service
+          image: quay.io/odysseia/hello-service@sha256:0d8deffb7c8427c9f72be9496c6ad851e68b00fd147094d0df297db9e5c6ce17
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 8080
+          resources:
+            requests:
+              cpu: "100m"
+              memory: "128Mi"
+            limits:
+              cpu: "500m"
+              memory: "512Mi"
+          livenessProbe:
+            httpGet:
+              path: /api/hello
+              port: 8080
+            initialDelaySeconds: 10
+            periodSeconds: 10
+          readinessProbe:
+            httpGet:
+              path: /api/hello
+              port: 8080
+            initialDelaySeconds: 5
+            periodSeconds: 5

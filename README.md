@@ -41,6 +41,99 @@ local, publicaciones remotas y despliegue/rollback remoto en `staging` mediante 
 El Blueprint se conserva como metodología reutilizable en `blueprint/`. Esta PoC no
 demuestra por sí sola que el Blueprint esté formalmente validado.
 
+## Tecnología y estructura del proyecto
+
+`hello-service` es una aplicación Spring Boot 3.5.14 sobre Java 21, construida con Gradle
+Wrapper 8.14.2 y JUnit Platform. Expone `GET /api/hello` y `GET /api/status`, e incluye
+Spring Boot Actuator y Micrometer Registry Prometheus para probes y métricas.
+
+- `src/main/java/com/example/hello/`: aplicación, handlers, filtro de `X-Request-ID` y
+  access log.
+- `src/test/`: pruebas JUnit de endpoints, handlers, Actuator, access log y reglas de
+  alerta.
+- `blueprint/`: artefactos de las fases del Software Engineering Blueprint (requisitos,
+  ADR, diseño, pruebas, revisiones, entrega, despliegue, observabilidad y mejoras).
+- `standards/` y `templates/`: estándares y plantillas del Blueprint.
+- `.github/workflows/`: CI (`ci.yml`) y CD (`cd.yml`).
+- `.opencode/` y `opencode.jsonc`: adaptador opcional de OpenCode (skills, subagente y
+  permisos).
+- `ops/`: manifiestos de Kubernetes y configuración de Prometheus/blackbox para el
+  despliegue y la monitorización.
+- `Dockerfile`: imagen OCI con usuario no root, puerto 8080 y labels de procedencia.
+
+## OpenCode: configuración, skills y agentes
+
+OpenCode es un adaptador opcional, no una dependencia del Blueprint (ADR-002 y ADR-005):
+el núcleo normativo vive en `blueprint/`, `standards/` y `templates/`, y los skills solo
+enrutan a él.
+
+Configuración en `opencode.jsonc`:
+
+- Permisos por defecto en `ask`.
+- `read`, `glob`, `grep` y `list` permitidos; `read` pregunta para `.env` y `.env.*` y
+  permite `*.env.example`.
+- `edit` pregunta; `bash` pregunta salvo los comandos Git de solo lectura (`git status`,
+  `git diff`, `git log`), que están permitidos.
+- `git push` está denegado; `git add` y `git commit` preguntan; las tareas `gradlew test`
+  y `gradlew build` preguntan.
+- `external_directory` pregunta para evitar trabajar fuera del proyecto sin confirmación.
+
+Skills en `.opencode/skills/<nombre>/SKILL.md`:
+
+| Skill | Fases | Uso |
+| --- | --- | --- |
+| `blueprint` | 00–14 | Router general del ciclo de vida: tabla de fases, estándares y skills de fase. Para una pasada autónoma remite al subagente `blueprint-orchestrator`. |
+| `blueprint-requirements` | 01–02 | Análisis y especificación de requisitos con criterios de aceptación verificables. |
+| `blueprint-architecture` | 03–04 | Decisiones de arquitectura (ADR) y diseño técnico. |
+| `blueprint-development` | 05–08 | Implementación, pruebas, revisión de código y calidad/seguridad. |
+| `blueprint-cicd` | 09–14 | CI, packaging, entrega continua, despliegue, observabilidad y mejora continua. |
+
+Agente en `.opencode/agents/blueprint-orchestrator.md`:
+
+- `mode: subagent` y `temperature: 0.1`; permisos de lectura/edición de artefactos y
+  `task`; sin `webfetch` ni `websearch`; `bash` pregunta salvo `git status`, `git log`,
+  `git diff` y `ls`.
+- Ejecuta una pasada autónoma por las fases 00–14: inventaría el repositorio, clasifica
+  cada fase como `satisfied`, `partial`, `missing` o `not applicable` con evidencia, crea
+  solo artefactos de blueprint faltantes y devuelve resumen, matriz de fases, hallazgos,
+  artefactos creados y elementos no verificados.
+- No modifica código de aplicación, configuración ni pipelines, y no hace commit, push ni
+  abre pull requests.
+
+## Operación y despliegue (`ops/`)
+
+Las definiciones de `ops/` son configuración versionada; no hay evidencia registrada de
+despliegue en un clúster Kubernetes ni de un stack Prometheus en ejecución. Los
+despliegues verificados de la PoC son el local con Podman y `staging` en el runner de
+GitHub Actions.
+
+Kubernetes (`ops/k8s/`):
+
+| Archivo | Contenido |
+| --- | --- |
+| `namespace.yml` | Namespace `hello-service`. |
+| `deployment.yml` | Deployment de 3 réplicas con la imagen fijada por digest (`quay.io/odysseia/hello-service@sha256:0d8deffb...`), puerto 8080, requests `100m`/`128Mi`, límites `500m`/`512Mi` y probes HTTP `GET /api/hello` (liveness cada 10 s, readiness cada 5 s). |
+| `service.yml` | Service `ClusterIP` en el puerto 8080. |
+| `ingress.yml` | Ingress nginx para `hello-service.local` con TLS (`hello-service-tls`) y prefijo `/` hacia el service. |
+| `ingress-lb.yml` | Service `LoadBalancer` del controlador `ingress-nginx` (namespace `ingress-nginx`, puertos 80 y 443). |
+| `monitoring.yml` | Deployments y services de `prometheus` (puerto 9090, Service `LoadBalancer`) y `blackbox-exporter` (puerto 9115); montan los ConfigMap `prometheus-config` y `blackbox-config`, que no se definen en este repositorio. |
+
+Monitorización (`ops/prometheus/`):
+
+| Archivo | Contenido |
+| --- | --- |
+| `README.md` | Indica que son evidencias de configuración de `IMP-001`, `IMP-003`, `IMP-004` e `IMP-005`, no un stack desplegado, y documenta scrape, probes y validación con `promtool`. |
+| `prometheus.yml` | Scrape cada 15 s, carga de `hello-service-alerts.yml` y cuatro jobs: `hello-service` sobre `/actuator/prometheus` y sondas blackbox para liveness, readiness y contrato `/api/hello`. |
+| `blackbox.yml` | Módulo `http_2xx` (GET HTTP/1.1 o HTTP/2.0, timeout 5 s, solo código 200). |
+| `hello-service-alerts.yml` | Reglas de alerta para las ocho señales de observabilidad (caída, tasa 5xx, probes, contrato, latencia, reinicio y correlación), con `severity`, `service`, `summary`, `description` y `runbook_url`. |
+
+El flujo de entrega asociado está en `.github/workflows/ci.yml` y
+`.github/workflows/cd.yml`: CI construye, prueba, escanea secretos y dependencias y produce
+la imagen OCI sin publicar; CD se dispara solo con `workflow_dispatch`, acepta
+`target_environment` (`staging` o `production`) e `image_digest` opcional, publica en Quay
+con digest inmutable o despliega un digest existente, y ejecuta el smoke test
+`GET /api/hello`.
+
 ## Requisitos previos
 
 Entorno registrado para la evidencia actual:
@@ -285,4 +378,11 @@ feedback que lo originó.
 - [Blueprint — Feedback and Continuous Improvement](blueprint/14-continuous-improvement.md)
 - [Workflow CI](.github/workflows/ci.yml)
 - [Workflow CD](.github/workflows/cd.yml)
+- [Configuración de OpenCode](opencode.jsonc)
+- [Agente blueprint-orchestrator](.opencode/agents/blueprint-orchestrator.md)
+- [Skill blueprint](.opencode/skills/blueprint/SKILL.md)
+- [Manifiesto Kubernetes de deployment](ops/k8s/deployment.yml)
+- [Configuración de Prometheus](ops/prometheus/prometheus.yml)
+- [Reglas de alerta de hello-service](ops/prometheus/hello-service-alerts.yml)
+- [README de ops/prometheus](ops/prometheus/README.md)
 - [Dockerfile](Dockerfile)
