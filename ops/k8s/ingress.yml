@@ -1,0 +1,26 @@
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+
+metadata:
+  name: hello-service-ingress
+  namespace: hello-service
+
+spec:
+  ingressClassName: nginx
+
+  tls:
+  - hosts:
+    - hello-service.local
+    secretName: hello-service-tls
+
+  rules:
+  - host: hello-service.local
+    http: 
+      paths:
+      - path: /
+        pathType: Prefix
+        backend:
+          service:
+            name: hello-service
+            port:
+              number: 8080
