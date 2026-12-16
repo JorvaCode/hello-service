@@ -1,0 +1,67 @@
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+
+rule_files:
+  - /etc/prometheus/hello-service-alerts.yml
+
+scrape_configs:
+  # 1. Métricas internas de Spring Boot Actuator
+  - job_name: 'hello-service'
+    metrics_path: '/actuator/prometheus'
+    static_configs:
+      - targets: ['hello-service:8080']
+      # - targets: ['host.containers.internal:18080']
+
+  # 2. Sonda externa: Liveness
+  - job_name: 'hello-service-liveness'
+    metrics_path: /probe
+    params:
+      module: [http_2xx]
+    static_configs:
+      - targets: ['http://hello-service:8080/actuator/health/liveness']
+        # replacement: http://containers.internal
+    relabel_configs:
+      - source_labels: [__address__]
+        target_label: __param_target
+      - source_labels: [__param_target]
+        target_label: instance
+      - target_label: __address__
+        # replacement: host.containers.internal:9115
+        replacement: blackbox-exporter:9115
+
+  # 3. Sonda externa: Readiness
+  - job_name: 'hello-service-readiness'
+    metrics_path: /probe
+    params:
+      module: [http_2xx]
+    static_configs:
+      - targets: ['http://hello-service:8080/actuator/health/readiness']
+        # replacement: http://containers.internal
+    relabel_configs:
+      - source_labels: [__address__]
+        target_label: __param_target
+      - source_labels: [__param_target]
+        target_label: instance
+      - target_label: __address__
+        # replacement: host.containers.internal:9115
+        replacement: blackbox-exporter:9115
+
+
+  # 4. Sonda externa: Contrato /api/hello
+  - job_name: 'hello-service-hello'
+    metrics_path: /probe
+    params:
+      module: [http_2xx]
+    static_configs:
+      - targets: ['http://hello-service:8080/api/hello']
+        # replacement: http://containers.internal
+    relabel_configs:
+      - source_labels: [__address__]
+        target_label: __param_target
+      - source_labels: [__param_target]
+        target_label: instance
+      - target_label: __address__
+        # replacement: host.containers.internal:9115
+        replacement: blackbox-exporter:9115
+
