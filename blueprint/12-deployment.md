@@ -92,3 +92,40 @@ The deployment record is `blueprint/deployment/remote-staging-0.1.0.md`; the cha
 restricted to `main`; the container still runs on the GitHub Actions runner, not an
 external host. The review is a solo-maintainer self-review and does not claim independent
 approval.
+
+## Remote staging deployment - 0.1.1 (2026-12-16)
+
+On 2026-12-16, `cd.yml` was dispatched from `main` at `9eed185` to the GitHub `staging`
+environment in publish-and-deploy mode:
+
+| Field | Value |
+| --- | --- |
+| Run | [49864042858](https://github.com/JorvaCode/hello-service/actions/runs/49864042858), `success` |
+| Source commit | `9eed185f00945df193ff9742787b46901d7a7af5` |
+| Version | `0.1.1` |
+| Published image | `quay.io/odysseia/hello-service:0.1.1` |
+| Deployed digest | `sha256:e4c85a843a50945ac159ce036dd026d87cc9a832c7432df975609f092e9d93e6` |
+| Deployed image | `quay.io/odysseia/hello-service@sha256:e4c85a843a50945ac159ce036dd026d87cc9a832c7432df975609f092e9d93e6` |
+| Timestamps | 2026-12-16T17:49:57Z to 2026-12-16T17:51:27Z; smoke at 17:51:07Z |
+| Post-deployment verification | `GET /api/hello` -> `200`, `text/plain;charset=UTF-8`, `Hello, World!`; `SMOKE_OK target=staging code=200 content-type=text/plain;charset=UTF-8 body=Hello, World!` |
+| Approval | Solo-maintainer `workflow_dispatch`; no independent approval |
+
+This deployment superseded the `0.0.1-SNAPSHOT` state left in `staging` after the 2026-11-06
+rollback exercise. The same digest published to Quay was resolved and deployed by digest
+with no rebuild after publication; the `image-digest` artifact id is `17030641984`.
+
+Rollback target: previous release `0.1.0` at
+`sha256:0d8deffb7c8427c9f72be9496c6ad851e68b00fd147094d0df297db9e5c6ce17`, deployed by
+dispatching `cd.yml` with `target_environment=staging` and that `image_digest`. Verify the
+digest is pullable before dispatch per finding F-01 (`4d06e51` failed with `manifest unknown`
+on 2026-11-06). The digest deployment/rollback mechanism was exercised on 2026-11-06; a
+rollback from `0.1.1` to `0.1.0` was not exercised in this release. There is no persistent
+state or schema migration to reverse.
+
+`ops/k8s/deployment.yml` was updated to `version: 0.1.1` labels and the digest above; this is
+versioned configuration only and no Kubernetes cluster deployment was performed. The
+deployment record is `blueprint/deployment/remote-staging-0.1.1.md`; the change is
+`blueprint/changes/release-0.1.1.md`; the review is `blueprint/reviews/release-0.1.1.md`.
+The `staging` environment remains a GitHub environment restricted to `main` on the Actions
+runner, not an external host; production was not deployed and the review is a
+solo-maintainer self-review.

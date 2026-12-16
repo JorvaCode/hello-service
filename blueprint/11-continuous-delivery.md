@@ -49,6 +49,15 @@ step:
   secret scan, version resolution, versioned image, identity record and artifact uploads
   passed. Artifacts: `artifact-metadata`, `hello-service-0.1.0` and `gitleaks-report`.
   Evidence: GitHub Actions run `41046888744`.
+- Release `0.1.1`: CI run `49863364225` (`push`) on commit
+  `9eed185f00945df193ff9742787b46901d7a7af5` completed with `success`; artifacts
+  `hello-service-0.1.1`, `artifact-metadata`, `gitleaks-report` and `trivy-report`. CD run
+  `49864042858` (`workflow_dispatch`, `staging`) published
+  `quay.io/odysseia/hello-service:0.1.1@sha256:e4c85a843a50945ac159ce036dd026d87cc9a832c7432df975609f092e9d93e6`
+  and deployed it by digest with the smoke test passed. Records:
+  `blueprint/delivery/release-0.1.1.md`,
+  `blueprint/deployment/remote-staging-0.1.1.md` and
+  `blueprint/changes/release-0.1.1.md`.
 - Local promotion: version `0.1.0` was promoted to the `local` environment on
   2026-10-30. The release identity, checks, promotion result and rollback rehearsal are
   recorded in `blueprint/delivery/release-0.1.0.md`; the deployment record is
@@ -65,13 +74,16 @@ step:
 
 ### Current PoC boundary
 
-- Remote publications to Quay were completed for `0.1.0` on 2026-11-01; the current digest
-  is
-  `sha256:0d8deffb7c8427c9f72be9496c6ad851e68b00fd147094d0df297db9e5c6ce17`;
-  see `blueprint/changes/p11-remote-publication.md`.
-- A staging promotion by digest and a remote rollback by digest were executed on
+- Remote publications to Quay for `0.1.0` were completed on 2026-11-01 (digest
+  `sha256:0d8deffb7c8427c9f72be9496c6ad851e68b00fd147094d0df297db9e5c6ce17`); see
+  `blueprint/changes/p11-remote-publication.md`. The current published release is `0.1.1`
+  from 2026-12-16 (digest
+  `sha256:e4c85a843a50945ac159ce036dd026d87cc9a832c7432df975609f092e9d93e6`), published and
+  deployed to `staging` by CD run `49864042858`; see "Release 0.1.1 record" below.
+- A staging promotion by digest and a remote rollback by digest for `0.1.0` were executed on
   2026-11-06 from `main` at `6d5fa89`; see "Staging promotion and remote rollback records"
-  below and `blueprint/deployment/remote-staging-0.1.0.md`.
+  below and `blueprint/deployment/remote-staging-0.1.0.md`. The 2026-12-16 `0.1.1`
+  deployment replaced the `0.0.1-SNAPSHOT` state left by that rollback.
 - `ci.yml` no longer contains a publication path: it builds, tests and records the image
   identity only. No publication by that workflow is claimed.
 - `cd.yml` contains the remote publication path through `workflow_dispatch`, including
@@ -83,6 +95,9 @@ step:
   remote publications, staging deployment and remote rollback are recorded separately. Git
   tags are protected by the `immutable-release-tags` ruleset and an existing Quay tag is
   refused unless `allow_republish=true`; the digest remains the immutable identity.
+- Release `0.1.1` packages the post-closure observability changes (`REQ-OBS-001`,
+  `REQ-OBS-002`, `CHG-OBS-002`) and pins `ops/k8s/deployment.yml` to digest `e4c85a84...`;
+  see "Release 0.1.1 record" below.
 - The gate identifiers P-02, P-06, P-07, P-10, P-11, P-12, P-13 and P-14 are defined in
   `blueprint/gates.md`.
 - P-11 and P-12 are closed with the local promotion, remote publication, staging
@@ -152,6 +167,37 @@ The staging environment is left on the `0.0.1-SNAPSHOT` digest after the exercis
 Records: `blueprint/changes/p11-staging-rollback.md`,
 `blueprint/testing/staging-rollback.md`,
 `blueprint/deployment/remote-staging-0.1.0.md`.
+
+## Release 0.1.1 record
+
+| Field | Value |
+| --- | --- |
+| Version | `0.1.1` |
+| Source commit | `9eed185f00945df193ff9742787b46901d7a7af5` |
+| Version bump | `813907f0df62154d7528689937e95a3216882211`; PR #16 merged as `2cb9ad74647f0d0173a7089ab8bd347216701065` |
+| CI run | [49863364225](https://github.com/JorvaCode/hello-service/actions/runs/49863364225), `success`; artifacts `hello-service-0.1.1`, `artifact-metadata`, `gitleaks-report`, `trivy-report` |
+| CD run | [49864042858](https://github.com/JorvaCode/hello-service/actions/runs/49864042858), `success`; `workflow_dispatch` on `main`, `target_environment=staging`, publish-and-deploy |
+| Published image | `quay.io/odysseia/hello-service:0.1.1` |
+| Remote digest | `sha256:e4c85a843a50945ac159ce036dd026d87cc9a832c7432df975609f092e9d93e6` |
+| Published at | 2026-12-16T17:51:00Z (Quay `last_modified`) |
+| Promotion result | Published and deployed by digest to `staging`; `SMOKE_OK target=staging code=200 content-type=text/plain;charset=UTF-8 body=Hello, World!` |
+| Delivered scope | `REQ-HELLO-001`, `REQ-STATUS-001`, `REQ-OBS-001`, `REQ-OBS-002`; changes `CHG-OBS-002`, `CHG-DEL-005`, `CHG-DEL-004`, `CHG-PKG-001`, `CHG-PKG-002`, `CHG-DEL-006` |
+| Rollback plan | Deploy previous `0.1.0` digest `sha256:0d8deffb7c8427c9f72be9496c6ad851e68b00fd147094d0df297db9e5c6ce17` through `image_digest`; verify pullability first per F-01. Rollback from `0.1.1` not exercised; digest mechanism exercised on 2026-11-06 |
+| Approval | Solo-maintainer self-review; no independent approval |
+| Records | `blueprint/delivery/release-0.1.1.md`, `blueprint/deployment/remote-staging-0.1.1.md`, `blueprint/changes/release-0.1.1.md`, `blueprint/reviews/release-0.1.1.md` |
+
+The CI artifact metadata for `0.1.1` records `version=0.1.1`,
+`commit_sha=9eed185f00945df193ff9742787b46901d7a7af5`,
+`jar_sha256=0ac890d75a6bef07fd070857174448c3a4d1818995b79e26cd26f68f9d7839d0` and
+`image_id=9db593acb9b34db7dd904d29fc854f969078f638742004ae7cc602b1d1a076fb`. The remote
+digest identifies the separate image built and pushed by CD from the same commit. Earlier CD
+dispatch attempts failed in Quay OIDC authentication because the robot federation entries
+required audience `quay` while the GitHub token carried `aud=https://github.com/JorvaCode`;
+after the operator added that audience to the `staging` and `production` federation entries,
+run `49864042858` succeeded. The temporary diagnostic change (PR #17) was reverted in PR #18
+(`9eed185`). `ops/k8s/deployment.yml` is pinned to the new digest as versioned configuration;
+no Kubernetes cluster deployment was performed. The `staging` environment remains a GitHub
+environment on the Actions runner, not an external host, and production was not deployed.
 
 ## Release controls
 

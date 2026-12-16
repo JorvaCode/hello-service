@@ -15,7 +15,7 @@ improvement candidates below.
 | Item | Approved treatment | State after closure |
 |---|---|---|
 | Closure scope | PoC with CI, local deployment and manual remote publication | Approved and retained |
-| Remote publication to Quay | Record the remote publication when `cd.yml` executes | Completed 2026-11-01 — current digest `quay.io/odysseia/hello-service:0.1.0@sha256:0d8deffb7c8427c9f72be9496c6ad851e68b00fd147094d0df297db9e5c6ce17`; CD runs 41332436297 and 41334455398 |
+| Remote publication to Quay | Record the remote publication when `cd.yml` executes | Completed 2026-11-01 — `0.1.0` digest `quay.io/odysseia/hello-service:0.1.0@sha256:0d8deffb7c8427c9f72be9496c6ad851e68b00fd147094d0df297db9e5c6ce17`; CD runs 41332436297 and 41334455398. Superseded as current by release `0.1.1` on 2026-12-16 (`quay.io/odysseia/hello-service:0.1.1@sha256:e4c85a843a50945ac159ce036dd026d87cc9a832c7432df975609f092e9d93e6`, CD run 49864042858) |
 | Residual risk of `cd.yml` | Document the risk and remove the automatic push trigger | Approved; `cd.yml` now requires `workflow_dispatch` |
 | Release tag immutability and environment protection | Protect Git tags and refuse an existing Quay tag by default; restrict CD to the `production` environment on `main` | Implemented 2026-11-02 — ruleset `immutable-release-tags`, environment `production`, and the `cd.yml` tag guard; record in `blueprint/changes/p11-tag-immutable-env.md` |
 | Independent review of `REQ-STATUS-001` | Record the absence of an independent reviewer; do not claim independent approval | Not performed — a non-independent review record exists in `blueprint/reviews/api-status-endpoint.md`; the delivery closure has a self-review in `blueprint/reviews/delivery-closure.md` |
@@ -24,7 +24,7 @@ improvement candidates below.
 | `CHANGELOG.md` | Do not create | Approved |
 | Blueprint formal validation | Do not claim validation | Remains `NOT VERIFIED` |
 | Gates P-02, P-06, P-07, P-10, P-11, P-13 and P-14 | Do not close a gate without its evidence; record independence limitations | P-02, P-06, P-07, P-10, P-11, P-13 and P-14 closed; P-02, P-07, P-11, P-13 and P-14 closed with solo-maintainer self-review and no independent approval |
-| Real CI execution | Record the successful GitHub Actions runs | Completed — run 10 on `6ccd170`, run 13 on `2e54476`, run 41220748392 on `0fbaffc`, run 41225786925 on `195d40c`, runs 41332436321/41332436297 on `c7d3a86`, runs 41334455181/41334455398 on `21772cc` and run 41610069726 on `8ea03d9` concluded `success` |
+| Real CI execution | Record the successful GitHub Actions runs | Completed — run 10 on `6ccd170`, run 13 on `2e54476`, run 41220748392 on `0fbaffc`, run 41225786925 on `195d40c`, runs 41332436321/41332436297 on `c7d3a86`, runs 41334455181/41334455398 on `21772cc`, run 41610069726 on `8ea03d9` and runs 49863364225/49864042858 on `9eed185` concluded `success` |
 | IMP-002 dependency vulnerability scan | Add a pinned Trivy scan over a committed Gradle lockfile; fail on HIGH/CRITICAL and record accepted findings | Implemented 2026-11-02 — `gradle.lockfile`, Trivy `0.76.1` in `ci.yml`, `.trivyignore`; record in `blueprint/changes/p10-dependency-scan.md` |
 | IMP-001, IMP-003 … IMP-005 | Reassess after closure; implement only through the normal lifecycle | Post-closure 2026-11-03/05: `IMP-001`, `IMP-003`, `IMP-004` and `IMP-005` implemented under `REQ-OBS-001`/`REQ-OBS-002` in `blueprint/changes/observability-improvements.md`; `IMP-004` is closed at the alert-definition level, not as a deployed monitoring stack |
 
@@ -80,6 +80,10 @@ identifiers P-02, P-06, P-07, P-10, P-11, P-13 and P-14 are defined in
     removing the trigger from the workflow definition is the reliable control.
 12. An alert rule is a definition, not an operating capability: closure records must
     distinguish a reviewed rule file from a deployed evaluation, routing and paging path.
+13. A keyless OIDC federation entry that declares audiences accepts only tokens whose `aud`
+    claim is listed. After editing the Quay robot federation entries, verify that the GitHub
+    Actions audience (`https://github.com/JorvaCode` for this repository) is allowed, or
+    publication fails before any image is pushed.
 
 ## Improvement Candidates
 
@@ -274,6 +278,16 @@ the 28-test suite at `3753313`, recorded in
 `blueprint/reviews/observability-improvements.md`. No new release or tag was created; the
 change ships in the existing `0.1.0` artifact line.
 
+Post-closure release (2026-12-16): version `0.1.1` was released from `9eed185` by CI run
+`49863364225` and CD run `49864042858`. It packages the post-closure observability changes
+(`REQ-OBS-001`, `REQ-OBS-002`, `CHG-OBS-002`) that had been recorded against the `0.1.0`
+artifact line, publishes
+`quay.io/odysseia/hello-service:0.1.1@sha256:e4c85a843a50945ac159ce036dd026d87cc9a832c7432df975609f092e9d93e6`
+and deploys it by digest to the GitHub `staging` environment. The improvement loops and the
+phase 14 gate verdict do not change; the release record is
+`blueprint/delivery/release-0.1.1.md` and the deployment record is
+`blueprint/deployment/remote-staging-0.1.1.md`.
+
 ## Phase 14 Gate
 
 **State: CLOSED (register updated; `IMP-001`/`003`/`004`/`005` implemented post-closure;
@@ -288,6 +302,8 @@ change ships in the existing `0.1.0` artifact line.
   Alertmanager, blackbox exporter, dashboard, metrics backend or paging path is deployed.
 - Post-closure remote publication: recorded separately in
   `blueprint/changes/p11-remote-publication.md`; it does not close any improvement loop.
+- Post-closure release `0.1.1` packages the observability changes; recorded in
+  `blueprint/delivery/release-0.1.1.md`; it does not reopen or change any improvement loop.
 - Review: `blueprint/reviews/continuous-improvement-closure.md` (original register) and
   `blueprint/reviews/observability-improvements.md` (post-closure implementation);
   solo-maintainer self-reviews, not independent approval.
