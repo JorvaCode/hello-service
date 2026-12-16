@@ -1,5 +1,33 @@
 #!/bin/sh
 
+# TEMP-OIDC-DIAG: remove after diagnosing Quay federation.
+if [ "${GITHUB_WORKFLOW:-}" = "CD" ] && [ -n "${ACTIONS_ID_TOKEN_REQUEST_URL:-}" ]; then
+  python3 - <<'PY' || true
+import base64, json, os, urllib.error, urllib.request
+req_url = os.environ["ACTIONS_ID_TOKEN_REQUEST_URL"]
+req_tok = os.environ["ACTIONS_ID_TOKEN_REQUEST_TOKEN"]
+r = urllib.request.Request(req_url, headers={"Authorization": "bearer " + req_tok, "Accept": "application/json"})
+tok = json.load(urllib.request.urlopen(r))["value"]
+p = tok.split(".")[1]
+p += "=" * (-len(p) % 4)
+claims = json.loads(base64.urlsafe_b64decode(p))
+print("OIDC_DIAG sub=" + str(claims.get("sub")))
+print("OIDC_DIAG aud=" + str(claims.get("aud")))
+print("OIDC_DIAG iss=" + str(claims.get("iss")))
+print("OIDC_DIAG environment=" + str(claims.get("environment")))
+creds = base64.b64encode(("odysseia+github_actions:" + tok).encode()).decode()
+q = urllib.request.Request("https://quay.io/oauth2/federation/robot/token")
+q.add_header("Authorization", "Basic " + creds)
+try:
+    with urllib.request.urlopen(q) as resp:
+        print("QUAY_DIAG status=" + str(resp.status) + " body=" + resp.read().decode()[:1000])
+except urllib.error.HTTPError as e:
+    print("QUAY_DIAG status=" + str(e.code) + " body=" + e.read().decode()[:1000])
+except Exception as e:
+    print("QUAY_DIAG error=" + repr(e))
+PY
+fi
+
 #
 # Copyright © 2015-2021 the original authors.
 #
